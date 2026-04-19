@@ -1,0 +1,6 @@
+﻿<Solution>
+  <Project Path="ChessTournament.Runtime.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="ChessTournament.Tests.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+</Solution>

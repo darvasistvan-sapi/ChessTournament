@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<title>Sakk AI Unit Tesztek – Állások</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #1a1a2e; color: #eee; padding: 24px; }
+  h1 { text-align: center; color: #e2b96f; margin-bottom: 8px; font-size: 22px; letter-spacing: 1px; }
+  .subtitle { text-align: center; color: #aaa; font-size: 13px; margin-bottom: 28px; }
+  .boards-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 18px;
+    max-width: 1350px;
+    margin: 0 auto;
+  }
+  .board-container {
+    background: #16213e;
+    border-radius: 10px;
+    padding: 10px 10px 8px;
+    border: 1px solid #2a3a5e;
+  }
+  .board-title {
+    text-align: center;
+    font-size: 11px;
+    color: #e2b96f;
+    margin-bottom: 3px;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .board-subtitle {
+    text-align: center;
+    font-size: 10px;
+    color: #7ec8e3;
+    margin-bottom: 7px;
+    letter-spacing: 0.3px;
+  }
+  .board-outer {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3px;
+  }
+  .rank-labels {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    padding-bottom: 14px;
+  }
+  .rank-label {
+    font-size: 8px;
+    color: #888;
+    line-height: 1;
+    width: 8px;
+    text-align: right;
+  }
+  .board-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    width: 100%;
+    aspect-ratio: 1 / 1;
+  }
+  .square {
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: clamp(10px, 2.2vw, 20px);
+    line-height: 1;
+  }
+  .light { background: #f0d9b5; }
+  .dark  { background: #b58863; }
+  .sq-from { background: #f6f669 !important; }
+  .sq-to   { background: #cdd26a !important; }
+  .wp { color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #555; }
+  .bp { color: #111; text-shadow: 0 0 2px rgba(255,255,255,0.6); }
+  .special {
+    font-size: 0.52em !important;
+    font-weight: 900;
+    border-radius: 2px;
+    padding: 0 1px;
+    line-height: 1.3;
+  }
+  .special-w { background: rgba(255,255,255,0.9); color: #222; border: 1px solid #555; }
+  .special-b { background: rgba(20,20,20,0.92); color: #eee; border: 1px solid #ccc; }
+  .col-labels {
+    display: flex;
+    margin-top: 2px;
+    padding-left: 11px;
+  }
+  .col-label {
+    flex: 1;
+    text-align: center;
+    font-size: 8px;
+    color: #888;
+  }
+  .legend {
+    max-width: 1350px;
+    margin: 28px auto 0;
+    background: #16213e;
+    border-radius: 10px;
+    padding: 14px 20px;
+    border: 1px solid #2a3a5e;
+    font-size: 12px;
+    color: #bbb;
+  }
+  .legend h2 { color: #e2b96f; font-size: 14px; margin-bottom: 10px; }
+  .legend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; }
+  .legend-swatch {
+    font-size: 16px;
+    width: 22px;
+    text-align: center;
+  }
+  .legend-sq {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<h1>Sakk AI Unit Tesztek – Állások (T01–T75)</h1>
+<p class="subtitle">
+  Sárga mező = lépés kiindulópontja &nbsp;|&nbsp; Zöld mező = lépés célpontja
+</p>
+
+<div class="boards-grid" id="boards"></div>
+
+<div class="legend">
+  <h2>Különleges bábuk jelmagyarázata</h2>
+  <div class="legend-grid">
+    <div class="legend-item"><span class="legend-swatch">GP</span> Gyaraly – gyalog + király lépések</div>
+    <div class="legend-item"><span class="legend-swatch">FK</span> Furály – futó + király lépések</div>
+    <div class="legend-item"><span class="legend-swatch">FH</span> Fuszár – futó + huszár lépések</div>
+    <div class="legend-item"><span class="legend-swatch">BH</span> Hüstya – bástya + huszár lépések</div>
+    <div class="legend-item"><span class="legend-swatch">VH</span> Hüzér – vezér + huszár lépések</div>
+    <div class="legend-item">
+      <span style="display:inline-flex;gap:3px">
+        <span class="legend-sq" style="background:#f6f669;border:1px solid #999"></span>
+        <span class="legend-sq" style="background:#cdd26a;border:1px solid #999"></span>
+      </span>
+      &nbsp; Kiinduló / célmező
+    </div>
+  </div>
+</div>
+
+<script>
+const COL_NAMES = ['a','b','c','d','e','f','g','h'];
+
+// Standard pieces: symbol indexed by [white?]
+const SYM = {
+  King:         {w:'♔', b:'♚'},
+  Queen:        {w:'♕', b:'♛'},
+  Rook:         {w:'♖', b:'♜'},
+  Bishop:       {w:'♗', b:'♝'},
+  Knight:       {w:'♘', b:'♞'},
+  Pawn:         {w:'♙', b:'♟'},
+  SuperPawn:    {w:'GP', b:'GP', s:true},
+  BishopKing:   {w:'FK', b:'FK', s:true},
+  BishopKnight: {w:'FH', b:'FH', s:true},
+  RookKnight:   {w:'BH', b:'BH', s:true},
+  QueenKnight:  {w:'VH', b:'VH', s:true},
+};
+
+function sq(c,r){ return c+','+r; }
+function lbl(c,r){ return COL_NAMES[c]+(r+1); }
+
+const TESTS = [
+  { id:'T01', desc:'Vezér üti a vezért',             wt:true,  mv:[3,0,3,7],
+    p:[[4,0,'King',1],[3,0,'Queen',1],[5,7,'King',0],[3,7,'Queen',0]] },
+  { id:'T02', desc:'Bástya üti a vezért',            wt:true,  mv:[7,0,7,6],
+    p:[[4,0,'King',1],[7,0,'Rook',1],[5,7,'King',0],[7,6,'Queen',0]] },
+  { id:'T03', desc:'Huszár üti a vezért',            wt:true,  mv:[5,2,4,4],
+    p:[[4,0,'King',1],[5,2,'Knight',1],[7,7,'King',0],[4,4,'Queen',0]] },
+  { id:'T04', desc:'Futó üti a vezért',              wt:true,  mv:[2,0,5,3],
+    p:[[4,0,'King',1],[2,0,'Bishop',1],[7,7,'King',0],[5,3,'Queen',0]] },
+  { id:'T05', desc:'Gyalog üti a bástyát',           wt:true,  mv:[4,4,3,5],
+    p:[[4,0,'King',1],[4,4,'Pawn',1],[7,7,'King',0],[3,5,'Rook',0]] },
+  { id:'T06', desc:'Vezér üti a bástyát',            wt:true,  mv:[0,3,0,7],
+    p:[[4,0,'King',1],[0,3,'Queen',1],[5,7,'King',0],[0,7,'Rook',0]] },
+  { id:'T07', desc:'Huszár üti a bástyát',           wt:true,  mv:[2,2,3,4],
+    p:[[4,0,'King',1],[2,2,'Knight',1],[7,7,'King',0],[3,4,'Rook',0]] },
+  { id:'T08', desc:'Futó üti a bástyát',             wt:true,  mv:[6,1,1,6],
+    p:[[4,0,'King',1],[6,1,'Bishop',1],[7,7,'King',0],[1,6,'Rook',0]] },
+  { id:'T09', desc:'Bástya üti a vezért',            wt:true,  mv:[3,0,3,4],
+    p:[[4,0,'King',1],[3,0,'Rook',1],[7,7,'King',0],[3,4,'Queen',0]] },
+  { id:'T10', desc:'Vezér üti a bástyát',            wt:true,  mv:[4,3,0,7],
+    p:[[7,0,'King',1],[4,3,'Queen',1],[5,7,'King',0],[0,7,'Rook',0]] },
+  { id:'T11', desc:'Fekete huszár üti a vezért',     wt:false, mv:[5,5,4,3],
+    p:[[4,7,'King',0],[5,5,'Knight',0],[4,0,'King',1],[4,3,'Queen',1]] },
+  { id:'T12', desc:'Bástya üti a bástyát',           wt:true,  mv:[1,0,1,5],
+    p:[[4,0,'King',1],[1,0,'Rook',1],[7,7,'King',0],[1,5,'Rook',0]] },
+  { id:'T13', desc:'Futó üti a bástyát',             wt:true,  mv:[5,0,2,3],
+    p:[[4,0,'King',1],[5,0,'Bishop',1],[7,7,'King',0],[2,3,'Rook',0]] },
+  { id:'T14', desc:'Huszár üti a vezért',            wt:true,  mv:[4,4,3,6],
+    p:[[4,0,'King',1],[4,4,'Knight',1],[7,7,'King',0],[3,6,'Queen',0]] },
+  { id:'T15', desc:'Gyalog üti a futót',             wt:true,  mv:[2,4,1,5],
+    p:[[4,0,'King',1],[2,4,'Pawn',1],[7,7,'King',0],[1,5,'Bishop',0]] },
+  { id:'T16', desc:'Bástya üti a vezért',            wt:true,  mv:[0,0,0,6],
+    p:[[7,0,'King',1],[0,0,'Rook',1],[7,7,'King',0],[0,6,'Queen',0]] },
+  { id:'T17', desc:'Fekete vezér üti a vezért',      wt:false, mv:[3,7,3,0],
+    p:[[4,7,'King',0],[3,7,'Queen',0],[5,0,'King',1],[3,0,'Queen',1],[7,6,'Pawn',1]] },
+  { id:'T18', desc:'Huszár üti a vezért',            wt:true,  mv:[6,4,7,6],
+    p:[[4,0,'King',1],[6,4,'Knight',1],[5,7,'King',0],[7,6,'Queen',0]] },
+  { id:'T19', desc:'Futó üti a bástyát',             wt:true,  mv:[1,1,4,4],
+    p:[[4,0,'King',1],[1,1,'Bishop',1],[7,7,'King',0],[4,4,'Rook',0]] },
+  { id:'T20', desc:'Király üti a gyalogot',          wt:true,  mv:[4,1,4,2],
+    p:[[4,1,'King',1],[7,7,'King',0],[4,2,'Pawn',0]] },
+  { id:'T21', desc:'Bástya üti a bástyát',           wt:true,  mv:[4,0,4,7],
+    p:[[0,0,'King',1],[4,0,'Rook',1],[6,7,'King',0],[4,7,'Rook',0]] },
+  { id:'T22', desc:'Vezér üti a bástyát',            wt:true,  mv:[2,1,2,6],
+    p:[[4,0,'King',1],[2,1,'Queen',1],[7,7,'King',0],[2,6,'Rook',0]] },
+  { id:'T23', desc:'Huszár üti a bástyát',           wt:true,  mv:[0,3,1,5],
+    p:[[4,0,'King',1],[0,3,'Knight',1],[7,7,'King',0],[1,5,'Rook',0]] },
+  { id:'T24', desc:'Fekete futó üti a bástyát',      wt:false, mv:[2,7,5,4],
+    p:[[4,7,'King',0],[2,7,'Bishop',0],[4,0,'King',1],[5,4,'Rook',1]] },
+  { id:'T25', desc:'Bástya üti a bástyát',           wt:true,  mv:[2,0,2,6],
+    p:[[4,0,'King',1],[2,0,'Rook',1],[7,7,'King',0],[2,6,'Rook',0]] },
+  { id:'T26', desc:'Vezér üti a bástyát',            wt:true,  mv:[1,4,1,7],
+    p:[[4,0,'King',1],[1,4,'Queen',1],[7,7,'King',0],[1,7,'Rook',0]] },
+  { id:'T27', desc:'Fekete bástya üti a bástyát',    wt:false, mv:[7,7,7,0],
+    p:[[5,7,'King',0],[7,7,'Rook',0],[4,0,'King',1],[7,0,'Rook',1]] },
+  { id:'T28', desc:'Huszár üti a vezért',            wt:true,  mv:[4,3,5,5],
+    p:[[4,0,'King',1],[4,3,'Knight',1],[7,7,'King',0],[5,5,'Queen',0]] },
+  { id:'T29', desc:'Futó üti a bástyát',             wt:true,  mv:[0,1,3,4],
+    p:[[4,0,'King',1],[0,1,'Bishop',1],[7,7,'King',0],[3,4,'Rook',0]] },
+  { id:'T30', desc:'Bástya üti a bástyát',           wt:true,  mv:[5,0,5,5],
+    p:[[4,0,'King',1],[5,0,'Rook',1],[7,7,'King',0],[5,5,'Rook',0]] },
+  { id:'T31', desc:'Hüzér üti a bástyát (♞lépés)',  wt:true,  mv:[7,0,6,2],
+    p:[[4,0,'King',1],[7,0,'QueenKnight',1],[2,4,'Rook',0],[3,3,'King',0],[6,2,'Rook',0]] },
+  { id:'T32', desc:'Hüstya üti a vezért (♞lépés)',  wt:true,  mv:[0,0,1,2],
+    p:[[4,0,'King',1],[0,0,'RookKnight',1],[2,4,'King',0],[1,2,'Queen',0]] },
+  { id:'T33', desc:'Fuszár üti a bástyát (♞lépés)', wt:true,  mv:[2,0,4,1],
+    p:[[6,0,'King',1],[2,0,'BishopKnight',1],[7,7,'King',0],[4,1,'Rook',0]] },
+  { id:'T34', desc:'Furály üti a bástyát',           wt:true,  mv:[3,0,4,1],
+    p:[[0,0,'King',1],[3,0,'BishopKing',1],[7,7,'King',0],[4,1,'Rook',0]] },
+  { id:'T35', desc:'Gyaraly üti a bástyát',          wt:true,  mv:[4,3,3,4],
+    p:[[4,0,'King',1],[4,3,'SuperPawn',1],[7,7,'King',0],[3,4,'Rook',0]] },
+  { id:'T36', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[0,0,1,0],
+    p:[[0,0,'King',1],[7,7,'King',0],[0,7,'Rook',0],[7,1,'Rook',0]] },
+  { id:'T37', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[7,7,6,6],
+    p:[[7,7,'King',1],[0,5,'King',0],[0,7,'Rook',0],[7,0,'Rook',0]] },
+  { id:'T38', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[2,0,1,0],
+    p:[[2,0,'King',1],[7,7,'King',0],[2,7,'Rook',0],[3,7,'Rook',0],[7,1,'Rook',0]] },
+  { id:'T39', desc:'Fekete király egyetlen lépése',  wt:false, mv:[0,7,1,7],
+    p:[[0,7,'King',0],[0,0,'Rook',1],[2,5,'King',1]] },
+  { id:'T40', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[4,0,3,0],
+    p:[[4,0,'King',1],[7,7,'King',0],[4,7,'Rook',0],[5,7,'Rook',0],[7,1,'Rook',0]] },
+  { id:'T41', desc:'Gyalog előléptet (e7→e8)',       wt:true,  mv:[4,6,4,7],
+    p:[[4,5,'King',1],[4,6,'Pawn',1],[6,7,'King',0]] },
+  { id:'T42', desc:'Fekete gyalog előléptet (c2→c1)',wt:false, mv:[2,1,2,0],
+    p:[[4,7,'King',0],[2,1,'Pawn',0],[4,0,'King',1]] },
+  { id:'T43', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[0,0,0,1],
+    p:[[0,0,'King',1],[7,7,'King',0],[7,0,'Rook',0],[1,7,'Rook',0]] },
+  { id:'T44', desc:'Fekete vezér üti a vezért',      wt:false, mv:[3,7,3,0],
+    p:[[4,7,'King',0],[3,7,'Queen',0],[7,0,'King',1],[3,0,'Queen',1]] },
+  { id:'T45', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[7,0,6,0],
+    p:[[7,0,'King',1],[5,7,'King',0],[7,7,'Rook',0],[5,2,'Bishop',0]] },
+  { id:'T46', desc:'Gyalog előléptet (d7→d8)',       wt:true,  mv:[3,6,3,7],
+    p:[[4,5,'King',1],[3,6,'Pawn',1],[5,7,'King',0]] },
+  { id:'T47', desc:'Fekete király egyetlen lépése',  wt:false, mv:[0,0,1,0],
+    p:[[0,0,'King',0],[7,7,'King',1],[0,7,'Rook',1],[7,1,'Rook',1]] },
+  { id:'T48', desc:'Király egyetlen lépése (sakk)',  wt:true,  mv:[1,0,0,0],
+    p:[[1,0,'King',1],[7,7,'King',0],[1,7,'Rook',0],[2,7,'Rook',0],[7,1,'Rook',0]] },
+  { id:'T49', desc:'Fekete gyalog előléptet (b2→b1)',wt:false, mv:[1,1,1,0],
+    p:[[4,7,'King',0],[1,1,'Pawn',0],[4,0,'King',1]] },
+  { id:'T50', desc:'Bástya üti a bástyát',           wt:true,  mv:[7,1,7,0],
+    p:[[4,0,'King',1],[7,1,'Rook',1],[5,7,'King',0],[7,0,'Rook',0]] },
+  { id:'T51', desc:'Vezér matt egy lépésben ★',      wt:true,  mv:[4,6,0,6],
+    p:[[4,0,'King',1],[4,6,'Queen',1],[2,4,'Bishop',1],[0,7,'King',0]] },
+  { id:'T52', desc:'Hátsó sor matt ★',               wt:true,  mv:[3,0,3,7],
+    p:[[0,0,'King',1],[3,0,'Rook',1],[6,7,'King',0],[5,6,'Pawn',0],[6,6,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T53', desc:'Vezér matt (Qf7#) ★',            wt:true,  mv:[4,5,5,6],
+    p:[[0,0,'King',1],[4,5,'Queen',1],[2,3,'Bishop',1],[5,7,'King',0],[6,7,'Rook',0]] },
+  { id:'T54', desc:'Arab matt (Nf7#) ★',             wt:true,  mv:[6,4,5,6],
+    p:[[0,0,'King',1],[6,4,'Knight',1],[5,5,'Pawn',1],[7,7,'King',0],[6,7,'Rook',0],[7,6,'Pawn',0]] },
+  { id:'T55', desc:'Vezér+király matt (Qg7#) ★',    wt:true,  mv:[6,5,6,6],
+    p:[[5,5,'King',1],[6,5,'Queen',1],[7,7,'King',0],[7,6,'Pawn',0]] },
+  { id:'T56', desc:'Lépcső matt (Ra8#) ★',           wt:true,  mv:[0,1,0,7],
+    p:[[1,5,'King',1],[0,1,'Rook',1],[1,6,'Rook',1],[2,7,'King',0]] },
+  { id:'T57', desc:'Bástya+huszár matt (Rd8#) ★',    wt:true,  mv:[3,0,3,7],
+    p:[[0,0,'King',1],[3,0,'Rook',1],[5,4,'Knight',1],[6,7,'King',0],[5,6,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T58', desc:'Vezér+huszár matt (Qf8#) ★',    wt:true,  mv:[3,5,5,7],
+    p:[[0,1,'King',1],[3,5,'Queen',1],[6,5,'Knight',1],[4,7,'King',0],[3,6,'Pawn',0],[6,4,'Bishop',0]] },
+  { id:'T59', desc:'Bástya+futó matt (Rb8#) ★',     wt:true,  mv:[1,0,1,7],
+    p:[[0,2,'King',1],[1,0,'Rook',1],[3,5,'Bishop',1],[0,7,'King',0],[0,6,'Pawn',0]] },
+  { id:'T60', desc:'Damiano matt (Qg7#) ★',          wt:true,  mv:[7,5,6,6],
+    p:[[0,0,'King',1],[7,5,'Queen',1],[5,5,'Pawn',1],[6,7,'King',0],[5,6,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T61', desc:'Komplex állás (Qh5#) ★',       wt:true,  mv:[3,0,7,4],
+    p:[[4,0,'King',1],[3,0,'Queen',1],[3,4,'Rook',1],[1,3,'Bishop',1],[5,0,'Bishop',1],[2,2,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[5,1,'Pawn',1],
+       [4,7,'King',0],[3,7,'Queen',0],[0,7,'Rook',0],[7,7,'Rook',0],[1,7,'Knight',0],[6,7,'Knight',0],
+       [2,7,'Bishop',0],[5,7,'Bishop',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[3,6,'Pawn',0],
+       [4,6,'Pawn',0],[5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T62', desc:'Komplex állás (Bh5#) ★',       wt:true,  mv:[4,1,7,4],
+    p:[[4,0,'King',1],[2,3,'Queen',1],[3,4,'Rook',1],[1,3,'Bishop',1],[4,1,'Bishop',1],[2,2,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[5,1,'Pawn',1],
+       [4,7,'King',0],[3,7,'Queen',0],[0,7,'Rook',0],[7,7,'Rook',0],[1,5,'Bishop',0],[2,5,'Knight',0],
+       [5,7,'Bishop',0],[6,7,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[3,6,'Pawn',0],
+       [4,6,'Pawn',0],[5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T63', desc:'Komplex állás (Qc7#) ★',       wt:true,  mv:[2,3,2,6],
+    p:[[4,0,'King',1],[2,3,'Queen',1],[3,4,'Rook',1],[1,3,'Bishop',1],[4,5,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[4,1,'Pawn',1],[5,1,'Pawn',1],
+       [2,7,'King',0],[3,7,'Rook',0],[7,7,'Rook',0],[5,7,'Bishop',0],[5,5,'Bishop',0],[6,7,'Knight',0],
+       [4,3,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[3,5,'Pawn',0],[4,6,'Pawn',0],
+       [5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T64', desc:'Komplex állás (Rd8#) ★',       wt:true,  mv:[3,4,3,7],
+    p:[[4,0,'King',1],[2,3,'Queen',1],[3,4,'Rook',1],[1,3,'Bishop',1],[4,1,'Bishop',1],[2,4,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[5,1,'Pawn',1],
+       [1,7,'King',0],[3,7,'Rook',0],[7,7,'Rook',0],[5,7,'Bishop',0],[5,5,'Bishop',0],[6,7,'Knight',0],
+       [4,3,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,5,'Pawn',0],[2,6,'Pawn',0],[4,6,'Pawn',0],
+       [5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T65', desc:'Komplex állás (Nd7#) ★',       wt:true,  mv:[2,4,3,6],
+    p:[[4,0,'King',1],[2,3,'Queen',1],[3,4,'Rook',1],[1,3,'Bishop',1],[4,1,'Bishop',1],[2,4,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[5,1,'Pawn',1],
+       [1,7,'King',0],[2,7,'Rook',0],[7,7,'Rook',0],[0,7,'Bishop',0],[5,7,'Bishop',0],[6,7,'Knight',0],
+       [4,3,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,5,'Pawn',0],[2,6,'Pawn',0],[4,6,'Pawn',0],
+       [5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },  { id:'T66', desc:'Komplex állás (Qc7#) ⭐',       wt:true,  mv:[4,4,2,6],
+    p:[[4,0,'King',1],[4,4,'Queen',1],[2,3,'Rook',1],[0,4,'Bishop',1],[4,1,'Bishop',1],[2,4,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[5,1,'Pawn',1],
+       [1,7,'King',0],[3,7,'Rook',0],[7,7,'Rook',0],[0,7,'Bishop',0],[5,7,'Bishop',0],[6,7,'Knight',0],
+       [4,3,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[2,5,'Pawn',0],[4,6,'Pawn',0],
+       [5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T67', desc:'Komplex állás (Rb7#) ⭐',       wt:true,  mv:[1,3,1,6],
+    p:[[4,0,'King',1],[3,4,'Queen',1],[1,3,'Rook',1],[0,4,'Bishop',1],[4,1,'Bishop',1],[2,4,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,1,'Pawn',1],[5,1,'Pawn',1],
+       [1,7,'King',0],[0,7,'Rook',0],[7,7,'Rook',0],[4,7,'Bishop',0],[5,5,'Bishop',0],[2,7,'Knight',0],
+       [4,5,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[2,5,'Pawn',0],[4,6,'Pawn',0],
+       [5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T68', desc:'Komplex állás (Nc3#) ⭐',       wt:true,  mv:[1,4,2,2],
+    p:[[4,0,'King',1],[6,2,'Queen',1],[1,3,'Rook',1],[3,1,'Bishop',1],[1,4,'Knight',1],
+       [0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,3,'Pawn',1],[5,1,'Pawn',1],
+       [3,4,'King',0],[0,7,'Rook',0],[7,7,'Rook',0],[3,7,'Bishop',0],[5,5,'Bishop',0],[2,7,'Knight',0],
+       [4,5,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,5,'Pawn',0],[2,6,'Pawn',0],[4,6,'Pawn',0],
+       [5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T69', desc:'Teljes állás (Bc4 ×Q)',       wt:true,  mv:[3,2,2,3],
+    p:[[4,0,'King',1],[6,2,'Queen',1],[0,0,'Rook',1],[7,0,'Rook',1],[3,2,'Bishop',1],[3,1,'Bishop',1],
+       [1,2,'Knight',1],[5,2,'Knight',1],[0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,3,'Pawn',1],
+       [4,2,'Pawn',1],[5,1,'Pawn',1],[6,1,'Pawn',1],[7,2,'Pawn',1],
+       [4,7,'King',0],[2,3,'Queen',0],[0,7,'Rook',0],[7,7,'Rook',0],[3,7,'Bishop',0],[5,5,'Bishop',0],
+       [2,7,'Knight',0],[4,5,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[3,5,'Pawn',0],
+       [4,6,'Pawn',0],[5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T70', desc:'Teljes állás (Nh4 ×Q)',       wt:true,  mv:[5,2,7,3],
+    p:[[4,0,'King',1],[4,1,'Queen',1],[0,0,'Rook',1],[7,0,'Rook',1],[2,2,'Bishop',1],[3,1,'Bishop',1],
+       [1,2,'Knight',1],[5,2,'Knight',1],[0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,3,'Pawn',1],
+       [4,2,'Pawn',1],[5,1,'Pawn',1],[6,1,'Pawn',1],[7,2,'Pawn',1],
+       [4,7,'King',0],[7,3,'Queen',0],[0,7,'Rook',0],[7,7,'Rook',0],[3,7,'Bishop',0],[5,5,'Bishop',0],
+       [2,7,'Knight',0],[4,5,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[3,5,'Pawn',0],
+       [4,6,'Pawn',0],[5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T71', desc:'Teljes állás (Ba5 ×Q)',       wt:true,  mv:[2,2,0,4],
+    p:[[4,0,'King',1],[4,1,'Queen',1],[0,0,'Rook',1],[7,0,'Rook',1],[2,2,'Bishop',1],[3,1,'Bishop',1],
+       [6,2,'Knight',1],[5,2,'Knight',1],[0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,3,'Pawn',1],
+       [4,2,'Pawn',1],[5,1,'Pawn',1],[6,1,'Pawn',1],[7,2,'Pawn',1],
+       [4,7,'King',0],[0,4,'Queen',0],[0,7,'Rook',0],[7,7,'Rook',0],[5,5,'Bishop',0],[5,6,'Bishop',0],
+       [3,6,'Knight',0],[4,5,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[3,5,'Pawn',0],
+       [4,6,'Pawn',0],[5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T72', desc:'Teljes állás (Nc7 ×Q)',       wt:true,  mv:[3,4,2,6],
+    p:[[4,0,'King',1],[6,2,'Queen',1],[0,0,'Rook',1],[7,0,'Rook',1],[0,3,'Bishop',1],[3,1,'Bishop',1],
+       [1,2,'Knight',1],[3,4,'Knight',1],[0,1,'Pawn',1],[1,1,'Pawn',1],[2,1,'Pawn',1],[3,3,'Pawn',1],
+       [4,2,'Pawn',1],[5,1,'Pawn',1],[6,1,'Pawn',1],[7,2,'Pawn',1],
+       [4,7,'King',0],[0,5,'Queen',0],[0,7,'Rook',0],[7,7,'Rook',0],[5,5,'Bishop',0],[5,6,'Bishop',0],
+       [3,6,'Knight',0],[6,5,'Knight',0],[0,6,'Pawn',0],[1,6,'Pawn',0],[2,6,'Pawn',0],[4,5,'Pawn',0],
+       [4,6,'Pawn',0],[5,4,'Pawn',0],[6,4,'Pawn',0],[7,6,'Pawn',0]] },
+  { id:'T73', desc:'Gyalog lépés (Ph4)',          wt:true,  mv:[7,2,7,3],
+    p:[[6,7,'King',1],[0,1,'Pawn',1],[7,2,'Pawn',1],[4,1,'King',0],[0,6,'Pawn',0]] },
+  { id:'T74', desc:'Gyalog lépés (Pa4)',          wt:true,  mv:[0,2,0,3],
+    p:[[6,3,'King',1],[0,2,'Pawn',1],[2,1,'King',0],[5,6,'Pawn',0]] },
+  { id:'T75', desc:'Király lépés (Kg2)',        wt:true,  mv:[7,0,6,1],
+    p:[[7,0,'King',1],[4,3,'Pawn',1],[5,4,'Bishop',1],[4,5,'King',0]] },];
+
+function renderTest(t) {
+  const pieceMap = {};
+  for (const [c,r,type,isW] of t.p) pieceMap[sq(c,r)] = {type, isW:!!isW};
+
+  const [fc,fr,tc,tr] = t.mv;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'board-container';
+
+  // Title
+  const title = document.createElement('div');
+  title.className = 'board-title';
+  title.textContent = t.id + ' – ' + t.desc;
+  wrap.appendChild(title);
+
+  // Subtitle: side + move
+  const sub = document.createElement('div');
+  sub.className = 'board-subtitle';
+  const sideIcon = t.wt ? '⬜ Fehér' : '⬛ Fekete';
+  sub.textContent = sideIcon + ' lép: ' + lbl(fc,fr) + ' → ' + lbl(tc,tr);
+  wrap.appendChild(sub);
+
+  // Outer flex: rank labels + board column
+  const outer = document.createElement('div');
+  outer.className = 'board-outer';
+
+  // Rank labels (8..1)
+  const rankLabels = document.createElement('div');
+  rankLabels.className = 'rank-labels';
+  for (let r = 7; r >= 0; r--) {
+    const rl = document.createElement('div');
+    rl.className = 'rank-label';
+    rl.textContent = r+1;
+    rankLabels.appendChild(rl);
+  }
+  outer.appendChild(rankLabels);
+
+  // Board + col labels
+  const boardCol = document.createElement('div');
+  boardCol.className = 'board-col';
+
+  const board = document.createElement('div');
+  board.className = 'board';
+
+  for (let r = 7; r >= 0; r--) {
+    for (let c = 0; c < 8; c++) {
+      const sqEl = document.createElement('div');
+      const isLight = (c + r) % 2 === 1;
+
+      if (c === fc && r === fr) {
+        sqEl.className = 'square sq-from';
+      } else if (c === tc && r === tr) {
+        sqEl.className = 'square sq-to';
+      } else {
+        sqEl.className = 'square ' + (isLight ? 'light' : 'dark');
+      }
+
+      const piece = pieceMap[sq(c,r)];
+      if (piece) {
+        const info = SYM[piece.type];
+        const span = document.createElement('span');
+        if (info.s) {
+          span.className = 'special ' + (piece.isW ? 'special-w' : 'special-b');
+          span.textContent = info.w;
+        } else {
+          span.className = piece.isW ? 'wp' : 'bp';
+          span.textContent = piece.isW ? info.w : info.b;
+        }
+        sqEl.appendChild(span);
+      }
+      board.appendChild(sqEl);
+    }
+  }
+  boardCol.appendChild(board);
+
+  // Col labels (a..h)
+  const colLabels = document.createElement('div');
+  colLabels.className = 'col-labels';
+  for (let c = 0; c < 8; c++) {
+    const cl = document.createElement('div');
+    cl.className = 'col-label';
+    cl.textContent = COL_NAMES[c];
+    colLabels.appendChild(cl);
+  }
+  boardCol.appendChild(colLabels);
+  outer.appendChild(boardCol);
+  wrap.appendChild(outer);
+
+  return wrap;
+}
+
+const grid = document.getElementById('boards');
+for (const t of TESTS) grid.appendChild(renderTest(t));
+</script>
+</body>
+</html>

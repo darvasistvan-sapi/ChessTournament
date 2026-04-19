@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<title>T17 Sakk Állás</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  background: #2c3e50;
+}
+.board-container {
+  background: white;
+  padding: 30px;
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+h1 {
+  text-align: center;
+  color: #2c3e50;
+  margin-top: 0;
+}
+.description {
+  text-align: center;
+  color: #555;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 60px);
+  grid-template-rows: repeat(8, 60px);
+  border: 3px solid #333;
+  position: relative;
+}
+.square {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+  position: relative;
+}
+.light { background: #f0d9b5; }
+.dark { background: #b58863; }
+.from { background: #f6f669 !important; }
+.to { background: #cdd26a !important; }
+.coord {
+  position: absolute;
+  font-size: 11px;
+  font-weight: bold;
+  color: #333;
+}
+.coord-file { bottom: 2px; right: 4px; }
+.coord-rank { top: 2px; left: 4px; }
+.col-labels, .row-labels {
+  display: flex;
+  justify-content: center;
+  gap: 60px;
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #333;
+}
+</style>
+</head>
+<body>
+<div class="board-container">
+  <h1>T17: Fekete vezér üti a fehér vezért</h1>
+  <div class="description">
+    Fekete lép: Qd8→d1 (ütés)<br>
+    A h7-es fehér gyalog blokkolja az átló irányt d8-tól
+  </div>
+  <div class="board" id="board"></div>
+  <div class="col-labels">
+    <span>a</span><span>b</span><span>c</span><span>d</span>
+    <span>e</span><span>f</span><span>g</span><span>h</span>
+  </div>
+</div>
+
+<script>
+const pieces = {
+  King: {w:'♔', b:'♚'},
+  Queen: {w:'♕', b:'♛'},
+  Pawn: {w:'♙', b:'♟'}
+};
+
+// T17 position: [col, row, type, isWhite]
+const position = [
+  [4, 7, 'King', false],   // e8 fekete király
+  [3, 7, 'Queen', false],  // d8 fekete vezér
+  [4, 0, 'King', true],    // e1 fehér király
+  [3, 0, 'Queen', true],   // d1 fehér vezér
+  [7, 6, 'Pawn', true]     // h7 fehér gyalog
+];
+
+const fromSquare = [3, 7]; // d8
+const toSquare = [3, 0];   // d1
+
+const board = document.getElementById('board');
+
+for (let row = 7; row >= 0; row--) {
+  for (let col = 0; col < 8; col++) {
+    const square = document.createElement('div');
+    const isLight = (row + col) % 2 === 0;
+    square.className = 'square ' + (isLight ? 'light' : 'dark');
+    
+    // Highlight from/to squares
+    if (col === fromSquare[0] && row === fromSquare[1]) {
+      square.classList.add('from');
+    }
+    if (col === toSquare[0] && row === toSquare[1]) {
+      square.classList.add('to');
+    }
+    
+    // Add coordinates on edge squares
+    if (row === 0 && col === 7) {
+      const fileLabel = document.createElement('span');
+      fileLabel.className = 'coord coord-file';
+      fileLabel.textContent = String.fromCharCode(97 + col);
+      square.appendChild(fileLabel);
+    }
+    if (col === 0 && row === 7) {
+      const rankLabel = document.createElement('span');
+      rankLabel.className = 'coord coord-rank';
+      rankLabel.textContent = row + 1;
+      square.appendChild(rankLabel);
+    }
+    
+    // Add piece if present
+    const piece = position.find(p => p[0] === col && p[1] === row);
+    if (piece) {
+      const [_, __, type, isWhite] = piece;
+      const symbol = pieces[type][isWhite ? 'w' : 'b'];
+      const pieceSpan = document.createElement('span');
+      pieceSpan.textContent = symbol;
+      pieceSpan.style.color = isWhite ? '#fff' : '#000';
+      pieceSpan.style.textShadow = isWhite 
+        ? '0 0 3px #000, 0 0 5px rgba(0,0,0,0.5)' 
+        : '0 0 3px #fff, 0 0 5px rgba(255,255,255,0.5)';
+      square.appendChild(pieceSpan);
+    }
+    
+    board.appendChild(square);
+  }
+}
+</script>
+</body>
+</html>
